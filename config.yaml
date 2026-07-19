@@ -1,0 +1,159 @@
+# =============================================================================
+#  Histone Peak AI — Configuration File
+# =============================================================================
+#  All parameters below control data loading, heatmap construction, model
+#  architecture, and training-time data augmentation.
+#
+#  Usage:  histone-peak-ai train --train-csv train.csv --train-dir data/train/
+#          histone-peak-ai predict -i sample.mzML -m model.pt -c config.yaml
+#
+#  Lines starting with '#' are comments and are ignored by the YAML parser.
+#  Uncomment (remove the leading '#') a line to override its default value.
+# =============================================================================
+
+
+# ---- MS1 Scan Reading & Peak Extraction -------------------------------------
+
+# Minimum peak intensity in MS1 scans. Peaks below this threshold are discarded
+# when reading mzML files, reducing noise and memory usage.
+# Lower (e.g. 500) keeps more small peaks; higher (e.g. 2000) is more aggressive.
+min_intensity: 1000.0
+
+# m/z tolerance (parts-per-million) for searching peaks near the expected
+# precursor m/z during feature extraction. Wider = more peaks found but more noise.
+mz_tolerance_ppm: 10.0
+
+# Retention-time search window (seconds) around each annotation's predicted RT.
+# The code searches for the closest MS1 scan within +/- half this window.
+rt_window_sec: 120.0
+
+# Isotope label type: "light" or "heavy". Controls which isotope-labeled
+# precursors are extracted. Currently only "light" is supported.
+isotope_label_type: light
+
+# When true, only light-isotope precursors are processed (heavy channels skipped).
+light_only: true
+
+
+# ---- 2D Heatmap Construction ------------------------------------------------
+
+# Half-width of the m/z patch (Daltons) centered on each precursor m/z.
+# The heatmap spans [mz_c - mz_patch_da, mz_c + mz_patch_da].
+mz_patch_da: 2.0
+
+# Half-width of the RT patch (seconds) centered on each annotation's RT.
+# The heatmap spans [rt_c - rt_patch_sec, rt_c + rt_patch_sec].
+rt_patch_sec: 60.0
+
+# Number of m/z bins in the 2D heatmap (horizontal resolution).
+# Each bin = (mz_patch_da * 2) / mz_bins Daltons wide.
+mz_bins: 200
+
+# Number of RT bins in the 2D heatmap (vertical resolution).
+# Each bin = (rt_patch_sec * 2) / rt_bins seconds tall.
+rt_bins: 100
+
+# m/z range [low, high] used to normalize the precursor m/z into 0-1 for the
+# model's auxiliary feature vector. Should bracket all expected precursor m/z.
+mz_range:
+  - 70.0
+  - 2000.0
+
+
+# ---- Annotation Filtering ----------------------------------------------------
+
+# Minimum and maximum charge states for precursors to include.
+# (Currently informational; charge filtering may be handled externally.)
+min_charge: 1
+max_charge: 6
+
+# Peptides with fewer than min_mods or more than max_mods modifications are
+# excluded from the dataset. Set min_mods to 0 to include unmodified peptides.
+min_mods: 1
+max_mods: 3
+
+# Modification names to recognize when parsing bracket notation (e.g. +42, +56)
+# in peptide sequences. Each entry maps a mass shift to a human-readable label.
+# Add or remove entries to match your search engine's output.
+mod_types:
+  - Acetyl
+  - Carbamidomethyl
+  - Glu->Ketodehydro
+  - Gln->Pyro-Glu
+  - Glycyl
+  - Methyl
+  - Oxidation
+  - Phospho
+  - Propionyl
+  - Unimod:N-Ethylamide
+  - Unimod:Amidated
+  - Unimod:Glu->isoGlu
+
+
+# ---- Model Architecture -----------------------------------------------------
+
+# Base channel width for the CNN. All layer widths are multiples of this value
+# (e.g. hidden_dim, 2*hidden_dim). Larger = more capacity but slower & more memory.
+# Typical: 8 (small/fast) to 64 (large/accurate).
+hidden_dim: 64
+
+# Number of CNN encoder layers. (Currently the architecture is fixed at 4 stages;
+# this key is reserved for future use.)
+num_layers: 3
+
+# Dropout rate (0-1) applied throughout the CNN for regularization.
+# Higher = more regularization (less overfitting, possibly lower train accuracy).
+# Typical: 0.1 (light) to 0.5 (aggressive).
+dropout: 0.2
+
+
+# ---- Training Parameters ----------------------------------------------------
+# NOTE: epochs, batch_size, and learning_rate can also be set via CLI flags
+# (--epochs, --batch-size, --lr). CLI values take precedence over config.
+
+# Maximum number of training epochs. Also sets the CosineAnnealingLR cycle length.
+epochs: 50
+
+# Mini-batch size for SGD. Larger = more stable gradients but more memory.
+batch_size: 32
+
+# Initial learning rate for AdamW optimizer.
+learning_rate: 0.001
+
+# Class weights for binary cross-entropy loss. Set to null to let the code
+# compute weights automatically from the train-set class imbalance.
+class_weights: null
+
+# Fraction of data to reserve for validation (0-1). Currently unused — the
+# train/val split is file-based (separate train.csv and val.csv).
+train_val_split: 0.2
+
+
+# ---- Data Augmentation -----------------------------------------------------
+# These parameters control on-the-fly augmentation during training. They are
+# automatically set to 0 during prediction and evaluation.
+
+# Ratio of negative (background) samples to generate per positive annotation.
+# Higher = more negative examples = better false-positive suppression.
+negative_ratio: 3
+
+# RT jitter: for each positive annotation, generate num_rt_jitter additional
+# samples with the RT center shifted by up to +/- rt_jitter seconds.
+rt_jitter: 10.0
+num_rt_jitter: 2
+
+# m/z jitter: for each positive annotation, generate num_mz_jitter additional
+# samples with the m/z center shifted by up to +/- mz_jitter Daltons.
+mz_jitter: 0.05
+num_mz_jitter: 2
+
+
+# ---- Output & Miscellaneous ------------------------------------------------
+
+# Output format for prediction results: "skyline" or "csv".
+# (Currently determined by the output file extension at runtime.)
+output_format: skyline
+
+# If true, save intermediate processing artifacts (e.g., processed scans) to disk.
+# (Reserved for debugging; not currently implemented.)
+save_intermediate: false

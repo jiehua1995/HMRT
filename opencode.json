@@ -1,0 +1,39 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "astron/astron-code-latest",
+  "small_model": "astron/astron-code-latest",
+  "provider": {
+    "astron": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "Astral Coding Plan",
+      "options": {
+        "baseURL": "https://maas-coding-api.cn-huabei-1.xf-yun.com/v2",
+        "apiKey": "7bd7e0cac4ec42cb86bff1ce4a1f68e0:YjU4NGIxYTI0ZTI2YzhlMTgxY2ZmMGM0",
+        "timeout": 600000
+      },
+      "models": {
+        "astron-code-latest": {
+          "name": "Astron Code Latest",
+          "tool_call": true,
+          "limit": {
+            "context": 500000,
+            "input": 434464,
+            "output": 65536
+          }
+        }
+      }
+    }
+  },
+  "agent": {
+    "build": {
+      "steps": 300
+    }
+  },
+  "compaction": {
+    "auto": true,
+    "prune": true,
+    "tail_turns": 3,
+    "preserve_recent_tokens": 48000,
+    "reserved": 16384
+  }
+}
